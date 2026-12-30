@@ -208,5 +208,15 @@ async def update_driver_location(
     user.longitude = body.longitude
     await db.commit()
 
-    await redis_client.publish("driver_locations", f"{user.id}:{body.latitude}:{body.longitude}")
+    active_ids = await db.scalars(
+        select(Order.id).where(
+            Order.driver_id == user.id,
+            Order.status.in_([OrderStatus.PICKED_UP, OrderStatus.ON_THE_WAY]),
+        )
+    )
+    for order_id in active_ids:
+        await redis_client.publish(
+            "driver_locations",
+            f"{order_id}:{user.id}:{body.latitude}:{body.longitude}",
+        )
     return {"status": "location updated"}

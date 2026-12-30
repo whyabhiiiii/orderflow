@@ -56,16 +56,22 @@ async def listen_for_updates():
             })
 
         elif channel == "driver_locations":
+            # Ignore legacy events that lack an order ID.
             parts = data.split(":")
-            driver_id, lat, lng = int(parts[0]), float(parts[1]), float(parts[2])
-            for order_id, connections in manager.active.items():
-                if connections:
-                    await manager.broadcast_to_order(order_id, {
-                        "type": "driver_location",
-                        "driver_id": driver_id,
-                        "latitude": lat,
-                        "longitude": lng,
-                    })
+            if len(parts) != 4:
+                continue
+            try:
+                order_id, driver_id = int(parts[0]), int(parts[1])
+                lat, lng = float(parts[2]), float(parts[3])
+            except ValueError:
+                continue
+            await manager.broadcast_to_order(order_id, {
+                "type": "driver_location",
+                "order_id": order_id,
+                "driver_id": driver_id,
+                "latitude": lat,
+                "longitude": lng,
+            })
 
 
 async def websocket_endpoint(websocket: WebSocket, order_id: int):

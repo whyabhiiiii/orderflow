@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: orderflow
       POSTGRES_DB: orderflow
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -18,7 +18,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -28,7 +28,7 @@ services:
   backend:
     build: ./backend
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
       DATABASE_URL: postgresql+asyncpg://orderflow:orderflow@db:5432/orderflow
       REDIS_URL: redis://redis:6379/0
@@ -55,8 +55,11 @@ services:
 
   frontend:
     build: ./frontend
+    environment:
+      API_URL: http://backend:8000
+      WS_URL: ws://backend:8000
     ports:
-      - "5173:5173"
+      - "127.0.0.1:5173:5173"
     depends_on:
       - backend
     volumes:

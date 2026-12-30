@@ -1,56 +1,41 @@
 # OrderFlow
 
-Real-time order tracking system for restaurants, delivery drivers, and customers.
+Track a restaurant order from checkout to delivery across three dashboards. The restaurant updates preparation status, the driver takes over at pickup, and the customer can follow the order without refreshing.
 
-## Tech Stack
-
-- **Backend:** Python, FastAPI, SQLAlchemy (async), PostgreSQL, Redis
-- **Frontend:** React 18, React Router, Vite
-- **Background Jobs:** Celery + Redis
-- **Real-time:** WebSockets with Redis Pub/Sub
-- **Infra:** Docker Compose
+[Order API](backend/app/api/orders.py) · [WebSocket handler](backend/app/websockets/tracker.py) · [React dashboards](frontend/src/pages/)
 
 ## Quick Start
 
-```bash
-# Clone and start everything
+This demo runs on your computer. Use sample addresses and skip **Update Location**. The demo sockets do not verify viewer identity. Install Docker with Compose v2, then run these commands.
+
+```sh
+git clone https://github.com/whyabhiiiii/orderflow.git
 cd orderflow
-docker compose up --build
+docker compose up --build -d
+docker compose ps
 ```
 
-That's it. The app will be running at:
+Wait until the [health endpoint](http://localhost:8000/api/health) reports `healthy`. Load the sample accounts and restaurant menus once.
 
-| Service   | URL                      |
-|-----------|--------------------------|
-| Frontend  | http://localhost:5173     |
-| API       | http://localhost:8000     |
-| API Docs  | http://localhost:8000/docs|
-| PostgreSQL| localhost:5432            |
-| Redis     | localhost:6379            |
-
-## How It Works
-
-### Three Roles
-
-1. **Customer** — Browse restaurants, order food, track delivery in real-time
-2. **Restaurant** — Manage menu, accept/prepare orders, mark them ready
-3. **Driver** — See available orders, pick up, deliver, share live location
-
-### Order Flow
-
-```
-Customer places order
-    → Restaurant confirms
-        → Restaurant prepares
-            → Restaurant marks ready
-                → Driver picks up
-                    → Driver on the way (live tracking)
-                        → Delivered
+```sh
+docker compose exec backend python -m scripts.seed
 ```
 
-### Real-Time Updates
+Open the [web app](http://localhost:5173) in separate browser profiles for each role. The seed script prints the local demo logins. Separate profiles keep each role’s saved session independent.
 
-Orders connect via WebSocket at `ws://localhost:8000/ws/orders/{order_id}`. Status changes and driver location updates are pushed through Redis Pub/Sub to all connected clients.
+## Follow one order
+
+| Role | Action | What to check |
+| --- | --- | --- |
+| Customer | Open Tandoori Nights, add a dish and place an order with a sample address. | The order starts at **Placed**. |
+| Restaurant | Use the Tandoori Nights account and reopen the orders tab. Choose **Confirm**, **Start Preparing** and **Mark Ready**. | The customer sees the status change and the driver can find the ready order. |
+| Driver | Refresh **Available**, choose **Pick Up**, then open **My Deliveries** and select **On the Way** and **Delivered**. | The order moves into delivery history. |
+
+Open the [FastAPI docs](http://localhost:8000/docs) to inspect the requests. Run `docker compose down` to stop the demo while keeping the database volume.
+
+## How updates reach the customer
+
+The React client opens a WebSocket at `/ws/orders/{order_id}`. FastAPI handles order changes, PostgreSQL stores order state, and Redis Pub/Sub carries status and location updates to connected clients. Celery handles background work.
 
 ## API Endpoints
 
@@ -78,19 +63,9 @@ Orders connect via WebSocket at `ws://localhost:8000/ws/orders/{order_id}`. Stat
 ### WebSocket
 - `ws://localhost:8000/ws/orders/{order_id}` — Real-time order tracking
 
-## Seed Demo Data
+## Local development
 
-```bash
-docker compose exec backend python -m scripts.seed
-```
-
-## Production Deployment
-
-1. Change `SECRET_KEY` in your environment
-2. Set `DATABASE_URL` to your production PostgreSQL
-3. Remove `--reload` from the backend CMD
-4. Build the frontend: `npm run build` and serve with nginx
-5. Add SSL termination (nginx/Caddy)
+The frontend container connects to the backend through the Compose service name `backend`. When Vite runs outside Docker it defaults to localhost. The published ports are bound to the local machine. Before considering a public deployment, add per-order WebSocket authorisation and review credentials and location privacy.
 
 ## Project Structure
 
